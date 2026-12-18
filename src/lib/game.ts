@@ -60,7 +60,7 @@ export async function updatePlayer(id: string, patch: Partial<Pick<Player, "name
   if (error) fail(error, "Kunne ikke oppdatere spiller");
 }
 
-export type BeerInput = Pick<Beer, "name" | "brewery" | "style" | "abv" | "barcode" | "image_url">;
+export type BeerInput = Pick<Beer, "name" | "brewery" | "style" | "abv" | "image_url">;
 
 export async function addBeer(gameId: string, playerId: string, input: BeerInput) {
   const { error } = await supabase

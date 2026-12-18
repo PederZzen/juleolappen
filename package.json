@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "barcode-detector": "^3.2.6",
     "canvas-confetti": "^1.9.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
