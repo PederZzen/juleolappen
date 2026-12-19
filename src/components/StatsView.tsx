@@ -1,16 +1,8 @@
 import { useMemo, type ReactNode } from "react";
 import type { Beer, Player, Vote } from "../lib/types";
-import { computeStats, fmt, type RankedBeer } from "../lib/stats";
+import { computeStats, fmt } from "../lib/stats";
 import { BeerImage, PlayerChip } from "./ui";
 import { ScoreBadge } from "./Rating";
-
-interface Props {
-  players: Player[];
-  beers: Beer[];
-  votes: Vote[];
-  big?: boolean;
-  podium?: boolean;
-}
 
 function Award({ icon, title, children, big }: { icon: string; title: string; children: ReactNode; big?: boolean }) {
   return (
@@ -24,39 +16,14 @@ function Award({ icon, title, children, big }: { icon: string; title: string; ch
   );
 }
 
-function Podium({ top, players }: { top: RankedBeer[]; players: Player[] }) {
-  const order = [top[1], top[0], top[2]];
-  const heights = ["h-40", "h-56", "h-28"];
-  const medals = ["🥈", "🥇", "🥉"];
-  return (
-    <div className="flex items-end justify-center gap-4">
-      {order.map((r, i) =>
-        r ? (
-          <div key={r.beer.id} className="flex w-56 flex-col items-center" style={{ animationDelay: `${[1, 2, 0][i]}s` }}>
-            <BeerImage beer={r.beer} className="pop-in mb-3 h-32 w-32 rounded-3xl border-4 border-snow shadow-xl" />
-            <div className="text-center text-2xl font-bold leading-tight">{r.beer.name}</div>
-            <div className="mb-2 text-snow/70">
-              <PlayerChip player={players.find((p) => p.id === r.beer.player_id)} />
-            </div>
-            <div
-              className={`rise flex w-full flex-col items-center justify-start rounded-t-3xl pt-3 ${heights[i]} ${
-                i === 1 ? "bg-gold text-[#3b2400]" : i === 0 ? "bg-snow/80 text-night" : "bg-[#cd7f32] text-night"
-              }`}
-              style={{ animationDelay: `${[0.4, 0.8, 0][i]}s` }}
-            >
-              <div className="text-5xl">{medals[i]}</div>
-              <div className="text-3xl font-bold">{fmt(r.scores.total)}</div>
-            </div>
-          </div>
-        ) : (
-          <div key={i} className="w-56" />
-        ),
-      )}
-    </div>
-  );
+interface Props {
+  players: Player[];
+  beers: Beer[];
+  votes: Vote[];
+  big?: boolean;
 }
 
-export function StatsView({ players, beers, votes, big = false, podium = false }: Props) {
+export function StatsView({ players, beers, votes, big = false }: Props) {
   const stats = useMemo(() => computeStats(players, beers, votes), [players, beers, votes]);
   const byId = (id: string | null) => players.find((p) => p.id === id);
 
@@ -68,8 +35,6 @@ export function StatsView({ players, beers, votes, big = false, podium = false }
 
   return (
     <div className={big ? "space-y-10" : "space-y-6"}>
-      {podium && stats.ranking.length >= 1 && <Podium top={stats.ranking.slice(0, 3)} players={players} />}
-
       <section>
         <h3 className={`mb-3 font-bold ${big ? "text-3xl" : "text-xl"}`}>🏅 Utmerkelser</h3>
         <div className={`grid gap-3 ${big ? "grid-cols-3" : "grid-cols-1"}`}>

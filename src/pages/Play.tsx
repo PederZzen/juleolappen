@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useUserId } from "../App";
 import { BeerForm } from "../components/BeerForm";
+import { revealPlan } from "../components/PodiumReveal";
 import { CategoryBars, RatingInput, ScoreBadge } from "../components/Rating";
 import { StatsView } from "../components/StatsView";
 import { BeerImage, BeerMeta, CenterScreen, ErrorBox, Logo, PlayerChip, Spinner } from "../components/ui";
 import { getProfile, joinGame, rememberProfile, submitVote, updatePlayer } from "../lib/game";
 import { celebrate, vibrate } from "../lib/fx";
-import { fmt, scoresFor, voteTotal } from "../lib/stats";
+import { computeStats, fmt, scoresFor, voteTotal } from "../lib/stats";
 import { AVATARS, CATEGORIES, type Beer, type CategoryKey, type Game, type Player, type Vote } from "../lib/types";
 import { useGameData } from "../lib/useGameData";
 import { useGameIdByCode } from "../lib/useGameIdByCode";
@@ -147,6 +148,26 @@ function PlayerApp({ game, me, players, beers, votes }: AppProps) {
   const [editProfile, setEditProfile] = useState(false);
   const lastPhase = useRef(`${game.status}:${game.current_beer_id}`);
 
+  // Når finalen starter mens man er inne, holdes resultatene skjult til TV-en har avslørt vinneren.
+  const rankedCount = useMemo(() => computeStats(players, beers, votes).ranking.length, [players, beers, votes]);
+  const [seenStatus, setSeenStatus] = useState(game.status);
+  const [suspense, setSuspense] = useState(false);
+  if (seenStatus !== game.status) {
+    setSeenStatus(game.status);
+    setSuspense(game.status === "finished" && rankedCount > 0);
+  }
+  useEffect(() => {
+    if (!suspense) return;
+    const t = setTimeout(() => {
+      setSuspense(false);
+      vibrate([80, 60, 80, 60, 300]);
+      celebrate(0.8);
+    }, revealPlan(rankedCount).done);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suspense]);
+  const resultsOpen = game.status === "finished" && !suspense;
+
   useEffect(() => {
     const phase = `${game.status}:${game.current_beer_id}`;
     if (phase === lastPhase.current) return;
@@ -173,12 +194,14 @@ function PlayerApp({ game, me, players, beers, votes }: AppProps) {
       </header>
 
       <main className="flex-1 space-y-5 p-4 pb-28">
-        {tab === "now" && <NowTab game={game} me={me} players={players} beers={beers} votes={votes} onAdd={() => setEditing("new")} />}
+        {tab === "now" && (
+          <NowTab game={game} me={me} players={players} beers={beers} votes={votes} suspense={suspense} onAdd={() => setEditing("new")} />
+        )}
         {tab === "beers" && (
           <BeersTab me={me} players={players} beers={beers} onAdd={() => setEditing("new")} onEdit={setEditing} />
         )}
         {tab === "stats" &&
-          (game.status === "finished" ? (
+          (resultsOpen ? (
             <StatsView players={players} beers={beers} votes={votes} />
           ) : (
             <StatsLocked beers={beers} />
@@ -222,9 +245,19 @@ function PlayerApp({ game, me, players, beers, votes }: AppProps) {
 
 // ---------------------------------------------------------------------------
 
-function NowTab({ game, me, players, beers, votes, onAdd }: AppProps & { onAdd: () => void }) {
+function NowTab({ game, me, players, beers, votes, suspense, onAdd }: AppProps & { suspense: boolean; onAdd: () => void }) {
   const beer = beers.find((b) => b.id === game.current_beer_id);
   const myBeers = beers.filter((b) => b.player_id === me.id);
+
+  if (game.status === "finished" && suspense) {
+    return (
+      <div className="card p-8 text-center">
+        <div className="wobble text-8xl">🥁</div>
+        <h2 className="mt-4 text-3xl font-bold">📺 Se på TV-en!</h2>
+        <p className="mt-2 animate-pulse text-lg text-snow/80">Vinneren avsløres nå…</p>
+      </div>
+    );
+  }
 
   if (game.status === "finished") {
     return (

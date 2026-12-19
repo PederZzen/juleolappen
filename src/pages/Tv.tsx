@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { useUserId } from "../App";
 import { CategoryBars } from "../components/Rating";
+import { PodiumReveal } from "../components/PodiumReveal";
 import { SpinWheel } from "../components/SpinWheel";
 import { StatsView } from "../components/StatsView";
 import { BeerImage, BeerMeta, CenterScreen, ErrorBox, Logo, PlayerChip, Spinner } from "../components/ui";
@@ -16,9 +17,9 @@ import {
   revealRound,
   startRound,
 } from "../lib/game";
-import { bigCelebration, celebrate, isMuted, playFanfare, playJingle, playPop, setMuted } from "../lib/fx";
-import { fmt, scoresFor, shuffle, voteTotal } from "../lib/stats";
-import type { Beer, Game, Player, Vote } from "../lib/types";
+import { celebrate, isMuted, playJingle, playPop, setMuted, stopSounds } from "../lib/fx";
+import { computeStats, fmt, scoresFor, shuffle, voteTotal } from "../lib/stats";
+import type { Beer, Game, GameStatus, Player, Vote } from "../lib/types";
 import { useGameData } from "../lib/useGameData";
 import { useGameIdByCode } from "../lib/useGameIdByCode";
 
@@ -69,13 +70,17 @@ export function Tv() {
       playJingle();
       celebrate(s && s.total >= 4 ? 1.4 : s && s.total < 2.5 ? 0.3 : 0.8);
     }
-    if (game.status === "finished") {
-      playFanfare();
-      bigCelebration();
-    }
     if (game.status === "round") playPop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+
+  // Finale-avsløringen spilles bare når spillet går over til «finished» mens TV-en er åpen,
+  // ikke når siden lastes inn på nytt etter finalen.
+  const status: GameStatus | null = game?.status ?? null;
+  const [finale, setFinale] = useState({ status, animate: false });
+  if (finale.status !== status) {
+    setFinale({ status, animate: status === "finished" && finale.status !== null });
+  }
 
   const playerCount = players.length;
   const lastCount = useRef<number | null>(null);
@@ -155,7 +160,7 @@ export function Tv() {
         {game.status === "lobby" && <LobbyView {...props} />}
         {game.status === "round" && <RoundView {...props} />}
         {game.status === "reveal" && <RevealView {...props} />}
-        {game.status === "finished" && <FinaleView {...props} />}
+        {game.status === "finished" && <FinaleView {...props} animate={finale.animate} />}
       </main>
     </div>
   );
@@ -473,19 +478,56 @@ function RevealView({ game, players, beers, votes, act, busy }: ViewProps) {
   );
 }
 
-function FinaleView({ game, players, beers, votes, act, busy }: ViewProps) {
+function FinaleView({ game, players, beers, votes, act, busy, animate }: ViewProps & { animate: boolean }) {
+  const top = useMemo(() => computeStats(players, beers, votes).ranking.slice(0, 3), [players, beers, votes]);
+  const [run, setRun] = useState({ key: 0, animate });
+  const [done, setDone] = useState(!animate || top.length === 0);
+
+  const replay = () => {
+    stopSounds();
+    setDone(false);
+    setRun((r) => ({ key: r.key + 1, animate: true }));
+  };
+  const skip = () => {
+    stopSounds();
+    setDone(true);
+    setRun((r) => ({ key: r.key + 1, animate: false }));
+  };
+
   return (
     <div className="mx-auto max-w-7xl space-y-10 pb-20">
       <div className="text-center">
         <div className="text-7xl">🏆🎄🍺</div>
         <h2 className="text-6xl font-bold">Kveldens resultater</h2>
       </div>
-      <StatsView players={players} beers={beers} votes={votes} big podium />
-      <div className="text-center">
-        <button className="btn btn-ghost" disabled={busy} onClick={() => act(() => backToLobby(game.id))}>
-          ↩️ Gjenåpne spillet
-        </button>
-      </div>
+
+      {top.length > 0 && (
+        <>
+          <PodiumReveal key={run.key} top={top} players={players} animate={run.animate} onDone={() => setDone(true)} />
+          <div className="relative z-30 flex justify-center">
+            {done ? (
+              <button className="btn btn-ghost px-4 py-2 text-base" onClick={replay}>
+                🔁 Spill av igjen
+              </button>
+            ) : (
+              <button className="btn btn-ghost px-4 py-2 text-base" onClick={skip}>
+                ⏭ Hopp over
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {done && (
+        <div className="fade-up space-y-10">
+          <StatsView players={players} beers={beers} votes={votes} big />
+          <div className="text-center">
+            <button className="btn btn-ghost" disabled={busy} onClick={() => act(() => backToLobby(game.id))}>
+              ↩️ Gjenåpne spillet
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
