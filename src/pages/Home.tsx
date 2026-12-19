@@ -74,7 +74,11 @@ export function Home() {
           <div className="flex flex-wrap justify-center gap-2 pt-1 text-sm">
             <span className="text-snow/60">Fortsett som vert:</span>
             {hosted.map((c) => (
-              <button key={c} className="rounded-full bg-white/10 px-3 py-1 font-bold" onClick={() => navigate(`/tv/${c}`)}>
+              <button
+                key={c}
+                className="cursor-pointer rounded-full bg-white/10 px-3 py-1 font-bold transition hover:scale-105 hover:bg-gold hover:text-night active:scale-95"
+                onClick={() => navigate(`/tv/${c}`)}
+              >
                 {c}
               </button>
             ))}

@@ -12,6 +12,7 @@ import {
   deleteBeer,
   finishGame,
   rememberHostedGame,
+  removePlayer,
   revealRound,
   startRound,
 } from "../lib/game";
@@ -184,6 +185,20 @@ function LobbyView({ game, players, beers, votes, act, busy }: ViewProps) {
   const byId = (id: string | null) => players.find((p) => p.id === id);
   const beerCount = (p: Player) => beers.filter((b) => b.player_id === p.id).length;
 
+  const kick = (p: Player) => {
+    const nBeers = beerCount(p);
+    const nVotes = votes.filter((v) => v.player_id === p.id).length;
+    const details = [
+      nBeers > 0 && `Ølene (${nBeers}) blir liggende, men som «Ukjent».`,
+      nVotes > 0 && `Stemmene (${nVotes}) blir slettet.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    if (confirm(`Kaste ut ${p.emoji} ${p.name}? 👋${details ? `\n\n${details}` : ""}`)) {
+      act(() => removePlayer(p.id));
+    }
+  };
+
   const leaderboard = tasted
     .map((b) => ({ beer: b, scores: scoresFor(votes.filter((v) => v.beer_id === b.id)) }))
     .filter((r) => r.scores)
@@ -199,10 +214,19 @@ function LobbyView({ game, players, beers, votes, act, busy }: ViewProps) {
           {players.length === 0 && <div className="text-snow/60">Venter på de første… ⏳</div>}
           <div className="flex flex-wrap gap-2">
             {players.map((p) => (
-              <div key={p.id} className="pop-in flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xl">
+              <div key={p.id} className="group pop-in flex items-center gap-2 rounded-full bg-white/10 py-2 pl-4 pr-2 text-xl">
                 <span className="text-2xl">{p.emoji}</span>
                 <span className="font-semibold">{p.name}</span>
                 {beerCount(p) > 0 && <span className="text-sm text-gold">🍺×{beerCount(p)}</span>}
+                <button
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-base text-snow/40 transition hover:scale-110 hover:bg-berry hover:text-snow group-hover:text-snow/80"
+                  title={`Fjern ${p.name}`}
+                  aria-label={`Fjern ${p.name}`}
+                  disabled={busy}
+                  onClick={() => kick(p)}
+                >
+                  ✕
+                </button>
               </div>
             ))}
           </div>
@@ -243,19 +267,21 @@ function LobbyView({ game, players, beers, votes, act, busy }: ViewProps) {
             {queue.map((b) => (
               <div key={b.id} className="card group pop-in relative overflow-hidden">
                 <button className="block w-full text-left" disabled={busy} onClick={() => act(() => startRound(game.id, b.id))}>
-                  <BeerImage beer={b} className="h-40 w-full transition group-hover:scale-105" />
+                  <div className="relative h-40 overflow-hidden">
+                    <BeerImage beer={b} className="h-full w-full transition group-hover:scale-105" />
+                    <div className="absolute inset-0 hidden items-center justify-center bg-black/50 text-2xl font-bold group-hover:flex">
+                      ▶ Smak denne
+                    </div>
+                  </div>
                   <div className="p-3">
                     <div className="truncate text-xl font-bold">{b.name}</div>
                     <div className="truncate text-snow/60">
                       fra <PlayerChip player={byId(b.player_id)} />
                     </div>
                   </div>
-                  <div className="absolute inset-x-0 top-0 hidden h-40 items-center justify-center bg-black/50 text-2xl font-bold group-hover:flex">
-                    ▶ Smak denne
-                  </div>
                 </button>
                 <button
-                  className="absolute right-2 top-2 hidden rounded-full bg-black/70 px-2 text-sm group-hover:block"
+                  className="absolute right-2 top-2 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-base opacity-60 backdrop-blur-sm transition group-hover:opacity-100 hover:scale-110 hover:border-berry hover:bg-berry"
                   title="Fjern fra køen"
                   onClick={() => confirm(`Fjerne «${b.name}» fra køen?`) && act(() => deleteBeer(b.id))}
                 >
