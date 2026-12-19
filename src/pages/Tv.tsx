@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { useUserId } from "../App";
-import { CategoryBars, ScoreBadge } from "../components/Rating";
+import { CategoryBars } from "../components/Rating";
 import { SpinWheel } from "../components/SpinWheel";
 import { StatsView } from "../components/StatsView";
 import { BeerImage, BeerMeta, CenterScreen, ErrorBox, Logo, PlayerChip, Spinner } from "../components/ui";
@@ -199,11 +199,8 @@ function LobbyView({ game, players, beers, votes, act, busy }: ViewProps) {
     }
   };
 
-  const leaderboard = tasted
-    .map((b) => ({ beer: b, scores: scoresFor(votes.filter((v) => v.beer_id === b.id)) }))
-    .filter((r) => r.scores)
-    .sort((a, b) => b.scores!.total - a.scores!.total)
-    .slice(0, 5);
+  const history = [...tasted].sort((a, b) => b.tasted_at!.localeCompare(a.tasted_at!));
+  const HISTORY_MAX = 6;
 
   return (
     <div className="grid h-full grid-cols-[minmax(320px,1fr)_2fr] gap-8">
@@ -292,19 +289,23 @@ function LobbyView({ game, players, beers, votes, act, busy }: ViewProps) {
           </div>
         )}
 
-        {leaderboard.length > 0 && (
+        {history.length > 0 && (
           <div className="card p-5">
-            <div className="mb-3 text-2xl font-bold">🏆 Toppliste så langt</div>
+            <div className="mb-3 text-2xl font-bold">🍺 Smakt så langt ({history.length})</div>
             <ol className="space-y-2">
-              {leaderboard.map(({ beer, scores }, i) => (
+              {history.slice(0, HISTORY_MAX).map((beer) => (
                 <li key={beer.id} className="flex items-center gap-3 text-xl">
-                  <span className="w-8 text-center font-bold">{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
-                  <BeerImage beer={beer} className="h-10 w-10 rounded-lg" />
-                  <span className="flex-1 truncate font-semibold">{beer.name}</span>
-                  <ScoreBadge value={scores!.total} />
+                  <BeerImage beer={beer} className="h-10 w-10 shrink-0 rounded-lg" />
+                  <span className="min-w-0 flex-1 truncate font-semibold">{beer.name}</span>
+                  <span className="shrink-0 text-base text-snow/60">
+                    <PlayerChip player={byId(beer.player_id)} />
+                  </span>
                 </li>
               ))}
             </ol>
+            {history.length > HISTORY_MAX && (
+              <div className="mt-3 text-center text-snow/50">+ {history.length - HISTORY_MAX} til</div>
+            )}
           </div>
         )}
       </section>

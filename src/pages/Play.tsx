@@ -175,9 +175,14 @@ function PlayerApp({ game, me, players, beers, votes }: AppProps) {
       <main className="flex-1 space-y-5 p-4 pb-28">
         {tab === "now" && <NowTab game={game} me={me} players={players} beers={beers} votes={votes} onAdd={() => setEditing("new")} />}
         {tab === "beers" && (
-          <BeersTab me={me} players={players} beers={beers} votes={votes} onAdd={() => setEditing("new")} onEdit={setEditing} />
+          <BeersTab me={me} players={players} beers={beers} onAdd={() => setEditing("new")} onEdit={setEditing} />
         )}
-        {tab === "stats" && <StatsView players={players} beers={beers} votes={votes} />}
+        {tab === "stats" &&
+          (game.status === "finished" ? (
+            <StatsView players={players} beers={beers} votes={votes} />
+          ) : (
+            <StatsLocked beers={beers} />
+          ))}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-white/10 bg-night/95 pb-safe backdrop-blur">
@@ -378,20 +383,35 @@ function VoteForm({ game, beer, me, existing }: { game: Game; beer: Beer; me: Pl
 
 // ---------------------------------------------------------------------------
 
+function StatsLocked({ beers }: { beers: Beer[] }) {
+  const tasted = beers.filter((b) => b.tasted_at).length;
+  const left = beers.length - tasted;
+  return (
+    <div className="card p-8 text-center">
+      <div className="wobble text-7xl">🔒</div>
+      <h2 className="mt-3 text-2xl font-bold">Låses opp i finalen</h2>
+      <p className="mt-1 text-snow/70">Ingen snikkikking på hvem som leder! 🙈</p>
+      <p className="mt-4 text-lg font-semibold">
+        {tasted} øl smakt · {left} igjen i køen 🤫
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
 function BeersTab({
   me,
   players,
   beers,
-  votes,
   onAdd,
   onEdit,
-}: Omit<AppProps, "game"> & { onAdd: () => void; onEdit: (b: Beer) => void }) {
+}: Omit<AppProps, "game" | "votes"> & { onAdd: () => void; onEdit: (b: Beer) => void }) {
   const mine = beers.filter((b) => b.player_id === me.id);
-  const queue = beers.filter((b) => !b.tasted_at && b.player_id !== me.id);
+  const queue = beers.filter((b) => !b.tasted_at);
   const tasted = beers
     .filter((b) => b.tasted_at)
-    .map((b) => ({ beer: b, scores: scoresFor(votes.filter((v) => v.beer_id === b.id)) }))
-    .sort((a, b) => (b.scores?.total ?? 0) - (a.scores?.total ?? 0));
+    .sort((a, b) => b.tasted_at!.localeCompare(a.tasted_at!));
   const byId = (id: string | null) => players.find((p) => p.id === id);
 
   return (
@@ -420,26 +440,45 @@ function BeersTab({
 
       <section className="space-y-3">
         <h2 className="text-2xl font-bold">Ølkøen ({queue.length})</h2>
-        {queue.length === 0 && <div className="text-snow/60">Ingen andre øl i køen akkurat nå.</div>}
+        {queue.length === 0 && <div className="text-snow/60">Køen er tom – legg til noe godt! 🍺</div>}
         <div className="grid grid-cols-2 gap-3">
-          {queue.map((b) => (
-            <div key={b.id} className="card overflow-hidden">
-              <BeerImage beer={b} className="h-28 w-full" />
-              <div className="p-2">
-                <div className="truncate font-bold">{b.name}</div>
-                <div className="truncate text-xs text-snow/60">
-                  fra <PlayerChip player={byId(b.player_id)} />
+          {queue.map((b) => {
+            const isMine = b.player_id === me.id;
+            const content = (
+              <>
+                <div className="relative">
+                  <BeerImage beer={b} className="h-28 w-full" />
+                  {isMine && (
+                    <span className="absolute left-2 top-2 rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-night shadow">
+                      ⭐ Din
+                    </span>
+                  )}
                 </div>
+                <div className="p-2">
+                  <div className="truncate font-bold">{b.name}</div>
+                  <div className="truncate text-xs text-snow/60">
+                    {isMine ? "fra deg" : <>fra <PlayerChip player={byId(b.player_id)} /></>}
+                  </div>
+                </div>
+              </>
+            );
+            return isMine ? (
+              <button key={b.id} className="card overflow-hidden border-gold! text-left" onClick={() => onEdit(b)}>
+                {content}
+              </button>
+            ) : (
+              <div key={b.id} className="card overflow-hidden">
+                {content}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
       {tasted.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-2xl font-bold">Smakt så langt</h2>
-          {tasted.map(({ beer, scores }) => (
+          {tasted.map((beer) => (
             <div key={beer.id} className="card flex items-center gap-3 p-3">
               <BeerImage beer={beer} className="h-12 w-12 shrink-0 rounded-xl" />
               <div className="min-w-0 flex-1">
@@ -448,7 +487,6 @@ function BeersTab({
                   fra <PlayerChip player={byId(beer.player_id)} />
                 </div>
               </div>
-              {scores ? <ScoreBadge value={scores.total} /> : <span className="text-snow/50">–</span>}
             </div>
           ))}
         </section>
